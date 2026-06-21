@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusNote - Research Paper Analysis Workspace</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- PDF.js Stable Core & Worker -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* Smooth transitions for collapsible sidebars */
+        .sidebar-transition {
+            transition: all 300s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Custom scrollbars for a clean look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.25);
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: rgba(75, 85, 99, 0.3);
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-[#0b0c10] text-gray-900 dark:text-gray-200 font-sans transition-colors duration-200 overflow-hidden h-screen flex flex-col relative">
+
+    <!-- === INTERACTIVE NETWORK BACKGROUND === -->
+    <canvas id="network-canvas" class="absolute inset-0 pointer-events-none z-0 opacity-45 dark:opacity-25 transition-opacity duration-500"></canvas>
+
+    <!-- === TOAST NOTIFICATION CONTAINER === -->
+    <div id="toast-container" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- === TOP NAVIGATION BAR === -->
+    <header class="flex items-center justify-between px-6 py-3 border-b border-gray-200/50 dark:border-gray-800/50 bg-white/70 dark:bg-[#16181d]/70 backdrop-blur-md z-30">
+        <div class="flex items-center gap-3">
+            <!-- Collapsible Library Toggle - FIXED -->
+            <button id="toggle-library-btn" class="p-1.5 rounded-md hover:bg-gray-200/50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer" title="Toggle Library Sidebar">
+                <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-2 select-none">
+                <i data-lucide="brain-circuit" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                <h1 class="text-lg font-medium tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-gray-900 via-gray-700 to-indigo-600 dark:from-white dark:via-gray-200 dark:to-indigo-400">
+                    NexusNote <span class="text-xs font-mono font-light text-indigo-500 border border-indigo-500/30 px-1.5 py-0.5 rounded ml-1 tracking-widest uppercase">Research workspace</span>
+                </h1>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <!-- API Key Verification Suite -->
+            <div class="flex items-center gap-2">
+                <div class="relative flex items-center group">
+                    <i data-lucide="key" class="absolute left-2.5 w-4 h-4 text-gray-400"></i>
+                    <input 
+                        type="password" 
+                        id="api-key-input"
+                        placeholder="Gemini API Key" 
+                        class="w-60 pl-9 pr-8 py-1.5 text-sm bg-gray-100/80 dark:bg-gray-800/80 border border-gray-200/50 dark:border-gray-700/50 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500/50 dark:focus:ring-indigo-400/50 transition-all font-mono"
+                    />
+                    <div class="absolute right-2.5 flex items-center justify-center" id="api-status-indicator">
+                        <i data-lucide="alert-circle" class="w-4 h-4 text-gray-400" title="Key unverified"></i>
+                    </div>
+                </div>
+                <!-- Verification Button -->
+                <button 
+                    id="verify-api-key-btn" 
+                    class="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 text-white dark:text-indigo-300 border border-indigo-500/20 rounded-md text-xs font-medium tracking-wide transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
+                >
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5" id="verify-icon"></i>
+                    <span id="verify-text">Verify Key</span>
+                </button>
+            </div>
+
+            <!-- Layout Layout Control Buttons -->
+            <button id="toggle-chat-btn" class="p-1.5 rounded-md hover:bg-gray-100/80 dark:hover:bg-gray-800/80 transition-colors" title="Toggle Chat Panel">
+                <i data-lucide="message-square" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Dark Mode Toggle -->
+            <button id="theme-toggle" class="p-1.5 rounded-md hover:bg-gray-100/80 dark:hover:bg-gray-800/80 transition-colors" title="Toggle Theme">
+                <i data-lucide="sun" id="theme-icon" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- === MAIN WORKSPACE === -->
+    <main class="flex flex-1 overflow-hidden z-10 w-full relative">
+        
+        <!-- LEFT: Sidebar (PDF Upload & Library Selection) -->
+        <aside id="library-panel" class="w-64 shrink-0 flex flex-col border-r border-gray-200/50 dark:border-gray-800/50 bg-white/70 dark:bg-[#16181d]/70 backdrop-blur-md transition-all duration-300 ease-in-out z-20">
+            <div class="p-4 border-b border-gray-200/50 dark:border-gray-800/50">
+                <label id="upload-label" class="flex items-center justify-center gap-2 w-full py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md cursor-pointer transition-all text-sm font-medium shadow-sm">
+                    <i data-lucide="upload" id="upload-icon" class="w-4 h-4"></i>
+                    <span id="upload-text">Upload Paper</span>
+                    <input type="file" id="file-upload" multiple accept="application/pdf" class="hidden" />
+                </label>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-2">
+                <h3 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider px-3 mb-2 mt-2">Corpus Library</h3>
+                <div id="library-empty" class="px-3 py-6 text-sm text-gray-400 text-center block">
+                    No papers indexed.
+                </div>
+                <ul id="library-list" class="space-y-1 hidden">
+                    <!-- Documents will be injected here -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- CENTER: Document Viewer -->
+        <section id="pdf-viewer-container" class="flex-1 min-w-0 bg-gray-200/20 dark:bg-black/10 flex flex-col relative border-r border-gray-200/50 dark:border-gray-800/50 h-full overflow-hidden">
+            <!-- Diagnostics Header Overlay -->
+            <div id="paper-diagnostics" class="hidden absolute top-4 left-4 right-4 bg-white/85 dark:bg-[#16181d]/85 backdrop-blur-md p-3 rounded-lg border border-gray-200/50 dark:border-gray-800/50 flex items-center justify-between shadow-md z-20 transition-all">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 bg-indigo-500/10 rounded-lg text-indigo-500">
+                        <i data-lucide="binary" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h4 id="diag-title" class="text-xs font-medium text-gray-900 dark:text-white truncate max-w-[180px]">Paper Name</h4>
+                        <p class="text-[10px] text-gray-400 uppercase tracking-wider font-mono">Structural indexing complete</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 text-xs font-mono">
+                    <div>
+                        <span class="text-gray-400 dark:text-gray-500">PAGES:</span> <span id="diag-pages" class="text-indigo-600 dark:text-indigo-400 font-semibold">0</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 dark:text-gray-500">CHARS:</span> <span id="diag-chars" class="text-indigo-600 dark:text-indigo-400 font-semibold">0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-emerald-600 dark:text-emerald-400 text-[10px] uppercase font-bold tracking-widest">Grounded</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PDF Viewer Navigation & Toolbar -->
+            <div id="pdf-viewer-toolbar" class="hidden flex items-center justify-between px-4 py-2.5 bg-white/90 dark:bg-[#16181d]/90 border-b border-gray-200/50 dark:border-gray-800/50 z-20 backdrop-blur-md shrink-0 pt-16">
+                <div class="flex items-center gap-2">
+                    <button id="pdf-prev-btn" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <span class="text-xs font-mono text-gray-500 dark:text-gray-400">
+                        Page <span id="pdf-current-page" class="font-semibold text-indigo-600 dark:text-indigo-400">1</span> of <span id="pdf-total-pages" class="font-semibold">1</span>
+                    </span>
+                    <button id="pdf-next-btn" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button id="pdf-zoom-out" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                        <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                    </button>
+                    <span id="pdf-zoom-level" class="text-xs font-mono font-semibold">100%</span>
+                    <button id="pdf-zoom-in" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                        <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="pdf-empty-state" class="flex items-center justify-center h-full text-gray-400 dark:text-gray-500 flex-col gap-3 p-6 text-center select-none">
+                <div class="w-16 h-16 rounded-full bg-indigo-50 dark:bg-indigo-950/35 flex items-center justify-center text-indigo-500/80 mb-2">
+                    <i data-lucide="file-text" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-md font-medium text-gray-700 dark:text-gray-300">Academic Workspace</h3>
+                <p class="text-xs text-gray-400 max-w-xs leading-relaxed">Select or upload a PDF research paper from the left library directory to render the document and unlock automated AI analysis.</p>
+            </div>
+            
+            <!-- Dynamic Canvas Viewport Wrapper -->
+            <div id="pdf-canvas-container" class="flex-1 overflow-auto p-6 flex justify-center items-start hidden bg-gray-300/40 dark:bg-black/30">
+                <!-- Rendered canvas pages will be dynamically injected here -->
+            </div>
+        </section>
+
+        <!-- RIGHT: Chatbot Panel -->
+        <aside id="chat-panel" class="w-96 shrink-0 flex flex-col bg-white/70 dark:bg-[#16181d]/70 backdrop-blur-md border-l border-gray-200/50 dark:border-gray-800/50 transition-all duration-300 ease-in-out z-20">
+            <!-- Chat Header -->
+            <div class="p-4 border-b border-gray-200/50 dark:border-gray-800/50 flex items-center justify-between">
+                <h2 class="text-sm font-medium flex items-center gap-2">
+                    <i data-lucide="glasses" class="w-4 h-4 text-indigo-500"></i>
+                    Synthesis Assistant
+                </h2>
+                <div class="text-[10px] text-gray-400 font-mono tracking-widest uppercase border border-gray-200 dark:border-gray-800 px-1.5 py-0.5 rounded">Peer Review</div>
+            </div>
+
+            <!-- Chat History -->
+            <div id="chat-history" class="flex-1 overflow-y-auto p-4 space-y-6">
+                <!-- Chat messages injected here -->
+            </div>
+            
+            <!-- Loading indicator -->
+            <div id="chat-loading" class="hidden px-4 pb-4">
+                <div class="flex justify-start">
+                    <div class="bg-transparent border border-gray-200/50 dark:border-gray-800/50 p-3 rounded-lg flex items-center gap-2 shadow-sm">
+                        <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-indigo-500"></i>
+                        <span class="text-sm text-gray-400 font-mono">Peer-reviewing corpus...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === ANALYSIS PRESETS TOOLDECK === -->
+            <div id="tooldeck" class="px-4 py-2 border-t border-gray-200/30 dark:border-gray-800/30 bg-gray-50/50 dark:bg-gray-900/30">
+                <p class="text-[10px] uppercase font-mono tracking-widest text-gray-400 mb-2 font-semibold">Analytical Presets</p>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="triggerAnalysisPreset('summary')" class="preset-btn text-left text-xs p-2 bg-white/80 dark:bg-[#16181d]/80 border border-gray-200/50 dark:border-gray-800/50 rounded hover:border-indigo-500 dark:hover:border-indigo-400 hover:bg-indigo-500/5 dark:hover:bg-indigo-400/5 transition-all flex items-center gap-1.5 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:pointer-events-none">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span class="truncate">Executive Summary</span>
+                    </button>
+                    <button onclick="triggerAnalysisPreset('methodology')" class="preset-btn text-left text-xs p-2 bg-white/80 dark:bg-[#16181d]/80 border border-gray-200/50 dark:border-gray-800/50 rounded hover:border-indigo-500 dark:hover:border-indigo-400 hover:bg-indigo-500/5 dark:hover:bg-indigo-400/5 transition-all flex items-center gap-1.5 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:pointer-events-none">
+                        <i data-lucide="git-branch" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span class="truncate">Methodology Critique</span>
+                    </button>
+                    <button onclick="triggerAnalysisPreset('findings')" class="preset-btn text-left text-xs p-2 bg-white/80 dark:bg-[#16181d]/80 border border-gray-200/50 dark:border-gray-800/50 rounded hover:border-indigo-500 dark:hover:border-indigo-400 hover:bg-indigo-500/5 dark:hover:bg-indigo-400/5 transition-all flex items-center gap-1.5 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:pointer-events-none">
+                        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span class="truncate">Key Metrics & Findings</span>
+                    </button>
+                    <button onclick="triggerAnalysisPreset('limitations')" class="preset-btn text-left text-xs p-2 bg-white/80 dark:bg-[#16181d]/80 border border-gray-200/50 dark:border-gray-800/50 rounded hover:border-indigo-500 dark:hover:border-indigo-400 hover:bg-indigo-500/5 dark:hover:bg-indigo-400/5 transition-all flex items-center gap-1.5 text-gray-700 dark:text-gray-300 disabled:opacity-50 disabled:pointer-events-none">
+                        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        <span class="truncate">Limitations & Gaps</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Input -->
+            <div class="p-4 border-t border-gray-200/50 dark:border-gray-800/50 bg-white/80 dark:bg-[#16181d]/80">
+                <form id="chat-form" class="relative">
+                    <input
+                        type="text"
+                        id="chat-input"
+                        placeholder="Verify API Key to unlock synthesis..."
+                        disabled
+                        class="w-full bg-gray-50/80 dark:bg-gray-900/80 border border-gray-200 dark:border-gray-700 rounded-md pl-4 pr-10 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500/50 dark:focus:ring-indigo-400/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    />
+                    <button 
+                        type="submit" 
+                        id="chat-submit"
+                        disabled
+                        class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 disabled:opacity-50 transition-colors"
+                    >
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </form>
+                <div class="mt-2 text-center text-[10px] text-gray-400 dark:text-gray-600 uppercase tracking-widest font-mono">
+                    Gemini 2.5 Flash Grounding Active
+                </div>
+            </div>
+        </aside>
+
+    </main>
+
+    <!-- Vanilla JS Logic & Interactive Particle Network -->
+    <script>
+        // === App State ===
+        const state = {
+            apiKey: '',
+            isApiConnected: false,
+            isDarkMode: true,
+            isLibraryCollapsed: false,
+            isChatCollapsed: false,
+            documents: [], // { id, name, arrayBuffer, extractedText: [{page, text}], totalChars }
+            activeDocId: null,
+            pdfDocInstance: null, // holds loaded pdf.js instance
+            chatHistory: [
+                { role: 'model', text: 'Welcome to your Research Analysis Workspace. Enter your Gemini API key and click Verify Key, then upload academic PDFs in the left panel to begin structural indexing and synthesis.' }
+            ],
+            isChatLoading: false,
+            isPdfLoading: false,
+            isVerifyingKey: false,
+            pdfViewer: {
+                currentPage: 1,
+                totalPages: 1,
+                scale: 1.1
+            }
+        };
+
+        // === DOM Elements ===
+        const els = {
+            html: document.documentElement,
+            themeToggle: document.getElementById('theme-toggle'),
+            themeIcon: document.getElementById('theme-icon'),
+            apiKeyInput: document.getElementById('api-key-input'),
+            verifyApiKeyBtn: document.getElementById('verify-api-key-btn'),
+            verifyIcon: document.getElementById('verify-icon'),
+            verifyText: document.getElementById('verify-text'),
+            apiStatusIndicator: document.getElementById('api-status-indicator'),
+            fileUpload: document.getElementById('file-upload'),
+            uploadIcon: document.getElementById('upload-icon'),
+            uploadText: document.getElementById('upload-text'),
+            uploadLabel: document.getElementById('upload-label'),
+            libraryEmpty: document.getElementById('library-empty'),
+            libraryList: document.getElementById('library-list'),
+            pdfEmptyState: document.getElementById('pdf-empty-state'),
+            pdfCanvasContainer: document.getElementById('pdf-canvas-container'),
+            pdfViewerToolbar: document.getElementById('pdf-viewer-toolbar'),
+            pdfCurrentPage: document.getElementById('pdf-current-page'),
+            pdfTotalPages: document.getElementById('pdf-total-pages'),
+            pdfZoomLevel: document.getElementById('pdf-zoom-level'),
+            pdfPrevBtn: document.getElementById('pdf-prev-btn'),
+            pdfNextBtn: document.getElementById('pdf-next-btn'),
+            pdfZoomIn: document.getElementById('pdf-zoom-in'),
+            pdfZoomOut: document.getElementById('pdf-zoom-out'),
+            chatHistory: document.getElementById('chat-history'),
+            chatLoading: document.getElementById('chat-loading'),
+            chatForm: document.getElementById('chat-form'),
+            chatInput: document.getElementById('chat-input'),
+            chatSubmit: document.getElementById('chat-submit'),
+            toastContainer: document.getElementById('toast-container'),
+            canvas: document.getElementById('network-canvas'),
+            paperDiagnostics: document.getElementById('paper-diagnostics'),
+            diagTitle: document.getElementById('diag-title'),
+            diagPages: document.getElementById('diag-pages'),
+            diagChars: document.getElementById('diag-chars'),
+            // Collapsible panel triggers
+            toggleLibraryBtn: document.getElementById('toggle-library-btn'),
+            toggleChatBtn: document.getElementById('toggle-chat-btn'),
+            libraryPanel: document.getElementById('library-panel'),
+            chatPanel: document.getElementById('chat-panel')
+        };
+
+        // === Custom Toast Notification ===
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `flex items-center gap-2 px-4 py-3 rounded-md shadow-lg text-sm transition-all duration-300 transform translate-y-2 opacity-0 select-none pointer-events-auto max-w-sm ${
+                type === 'error' 
+                ? 'bg-red-500 text-white' 
+                : type === 'success' 
+                ? 'bg-emerald-500 text-white' 
+                : 'bg-indigo-600 text-white'
+            }`;
+            
+            let icon = 'info';
+            if (type === 'error') icon = 'alert-triangle';
+            if (type === 'success') icon = 'check-circle';
+
+            toast.innerHTML = `
+                <i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i>
+                <span>${message}</span>
+            `;
+            
+            els.toastContainer.appendChild(toast);
+            lucide.createIcons();
+
+            // Animate In
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            // Clear after delay
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // === Panel Collapse Logic ===
+        function toggleLibrary() {
+            state.isLibraryCollapsed = !state.isLibraryCollapsed;
+            if (state.isLibraryCollapsed) {
+                els.libraryPanel.style.width = '0px';
+                els.libraryPanel.style.opacity = '0';
+                els.libraryPanel.style.pointerEvents = 'none';
+                els.toggleLibraryBtn.classList.add('bg-gray-200/50', 'dark:bg-gray-800/50');
+            } else {
+                els.libraryPanel.style.width = '16rem'; // w-64
+                els.libraryPanel.style.opacity = '1';
+                els.libraryPanel.style.pointerEvents = 'auto';
+                els.toggleLibraryBtn.classList.remove('bg-gray-200/50', 'dark:bg-gray-800/50');
+            }
+            setTimeout(() => {
+                if (state.pdfDocInstance) renderActivePage();
+            }, 300);
+        }
+
+        function toggleChat() {
+            state.isChatCollapsed = !state.isChatCollapsed;
+            if (state.isChatCollapsed) {
+                els.chatPanel.style.width = '0px';
+                els.chatPanel.style.opacity = '0';
+                els.chatPanel.style.pointerEvents = 'none';
+                els.toggleChatBtn.classList.add('bg-gray-200/50', 'dark:bg-gray-800/50');
+            } else {
+                els.chatPanel.style.width = '24rem'; // w-96
+                els.chatPanel.style.opacity = '1';
+                els.chatPanel.style.pointerEvents = 'auto';
+                els.toggleChatBtn.classList.remove('bg-gray-200/50', 'dark:bg-gray-800/50');
+            }
+            setTimeout(() => {
+                if (state.pdfDocInstance) renderActivePage();
+            }, 300);
+        }
+
+        els.toggleLibraryBtn.addEventListener('click', toggleLibrary);
+        els.toggleChatBtn.addEventListener('click', toggleChat);
+
+        // === Interactive Particle Network Background ===
+        const network = {
+            ctx: els.canvas.getContext('2d'),
+            particles: [],
+            mouse: { x: null, y: null, radius: 150 },
+            config: {
+                density: 90, 
+                connectionDist: 120,
+                particleSpeed: 0.4
+            }
+        };
+
+        function resizeCanvas() {
+            els.canvas.width = window.innerWidth;
+            els.canvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * els.canvas.width;
+                this.y = Math.random() * els.canvas.height;
+                this.vx = (Math.random() - 0.5) * network.config.particleSpeed;
+                this.vy = (Math.random() - 0.5) * network.config.particleSpeed;
+                this.radius = Math.random() * 2 + 1;
+            }
+
+            update() {
+                if (this.x < 0 || this.x > els.canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > els.canvas.height) this.vy *= -1;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (network.mouse.x !== null && network.mouse.y !== null) {
+                    const dx = network.mouse.x - this.x;
+                    const dy = network.mouse.y - this.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < network.mouse.radius) {
+                        const force = (network.mouse.radius - dist) / network.mouse.radius;
+                        this.x -= dx * force * 0.03;
+                        this.y -= dy * force * 0.03;
+                    }
+                }
+            }
+
+            draw() {
+                network.ctx.beginPath();
+                network.ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                network.ctx.fillStyle = state.isDarkMode ? 'rgba(99, 102, 241, 0.4)' : 'rgba(79, 70, 229, 0.25)';
+                network.ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            network.particles = [];
+            const count = Math.min(Math.floor((els.canvas.width * els.canvas.height) / 12000), network.config.density);
+            for (let i = 0; i < count; i++) {
+                network.particles.push(new Particle());
+            }
+        }
+
+        function drawConnections() {
+            for (let i = 0; i < network.particles.length; i++) {
+                for (let j = i + 1; j < network.particles.length; j++) {
+                    const dx = network.particles[i].x - network.particles[j].x;
+                    const dy = network.particles[i].y - network.particles[j].y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < network.config.connectionDist) {
+                        const alpha = (1 - dist / network.config.connectionDist) * (state.isDarkMode ? 0.15 : 0.08);
+                        network.ctx.beginPath();
+                        network.ctx.moveTo(network.particles[i].x, network.particles[i].y);
+                        network.ctx.lineTo(network.particles[j].x, network.particles[j].y);
+                        network.ctx.strokeStyle = state.isDarkMode ? `rgba(99, 102, 241, ${alpha})` : `rgba(79, 70, 229, ${alpha})`;
+                        network.ctx.lineWidth = 0.8;
+                        network.ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animateBackground() {
+            network.ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+            network.particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            drawConnections();
+            requestAnimationFrame(animateBackground);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            network.mouse.x = e.clientX;
+            network.mouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            network.mouse.x = null;
+            network.mouse.y = null;
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // === Initialization ===
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderChat();
+            updateInputState();
+            
+            resizeCanvas();
+            animateBackground();
+        });
+
+        // === Theme Toggle ===
+        els.themeToggle.addEventListener('click', () => {
+            state.isDarkMode = !state.isDarkMode;
+            if (state.isDarkMode) {
+                els.html.classList.add('dark');
+                els.themeIcon.setAttribute('data-lucide', 'sun');
+            } else {
+                els.html.classList.remove('dark');
+                els.themeIcon.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        });
+
+        // === API Key Verification with Live Active Checking ===
+        els.verifyApiKeyBtn.addEventListener('click', async () => {
+            const potentialKey = els.apiKeyInput.value.trim();
+            if (!potentialKey) {
+                showToast("Please enter an API Key first.", "error");
+                return;
+            }
+
+            setVerifyingState(true);
+
+            try {
+                // Test the key against a lightweight endpoint that returns model metadata
+                const testUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${potentialKey}`;
+                const response = await fetch(testUrl);
+
+                if (response.ok) {
+                    state.apiKey = potentialKey;
+                    state.isApiConnected = true;
+                    
+                    els.apiStatusIndicator.innerHTML = `
+                        <div class="relative flex h-3 w-3" title="API Status: Connected">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                        </div>
+                    `;
+                    showToast("Gemini module successfully verified & connected.", "success");
+                } else {
+                    const errData = await response.json().catch(() => ({}));
+                    const errMsg = errData.error?.message || `Error status: ${response.status}`;
+                    throw new Error(errMsg);
+                }
+            } catch (error) {
+                state.isApiConnected = false;
+                state.apiKey = '';
+                
+                els.apiStatusIndicator.innerHTML = `
+                    <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500" title="Verification failed: ${error.message}"></i>
+                `;
+                lucide.createIcons();
+                showToast(`Key verification failed: ${error.message}`, "error");
+            } finally {
+                setVerifyingState(false);
+                updateInputState();
+            }
+        });
+
+        function setVerifyingState(isVerifying) {
+            state.isVerifyingKey = isVerifying;
+            els.verifyApiKeyBtn.disabled = isVerifying;
+            els.apiKeyInput.disabled = isVerifying;
+            if (isVerifying) {
+                els.verifyIcon.setAttribute('data-lucide', 'loader-2');
+                els.verifyIcon.classList.add('animate-spin');
+                els.verifyText.innerText = "Verifying...";
+            } else {
+                els.verifyIcon.setAttribute('data-lucide', 'shield-check');
+                els.verifyIcon.classList.remove('animate-spin');
+                els.verifyText.innerText = "Verify Key";
+            }
+            lucide.createIcons();
+        }
+
+        // === Input State Management ===
+        function updateInputState() {
+            const canChat = state.isApiConnected && state.documents.length > 0 && !state.isChatLoading;
+            
+            els.chatInput.disabled = !canChat;
+            els.chatSubmit.disabled = !canChat || els.chatInput.value.trim() === '';
+
+            const presetBtns = document.querySelectorAll('.preset-btn');
+            presetBtns.forEach(btn => {
+                btn.disabled = !canChat;
+            });
+
+            if (!state.isApiConnected) {
+                els.chatInput.placeholder = "Verify Gemini API Key to unlock synthesis...";
+            } else if (state.documents.length === 0) {
+                els.chatInput.placeholder = "Upload PDF(s) on the left side to populate context...";
+            } else {
+                els.chatInput.placeholder = "Ask about methodology, results, validation...";
+            }
+        }
+
+        els.chatInput.addEventListener('input', updateInputState);
+
+        // === PDF Handling & Rendering ===
+        async function extractTextFromPdf(fileBuffer) {
+            const loadingTask = pdfjsLib.getDocument({ data: fileBuffer });
+            const pdf = await loadingTask.promise;
+            const numPages = pdf.numPages;
+            const extractedData = [];
+            let totalChars = 0;
+
+            for (let i = 1; i <= numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const text = textContent.items.map(item => item.str).join(' ');
+                totalChars += text.length;
+                extractedData.push({ page: i, text });
+            }
+            return { pages: extractedData, totalChars };
+        }
+
+        els.fileUpload.addEventListener('change', async (event) => {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            setPdfLoading(true);
+            
+            for (const file of files) {
+                if (file.type !== 'application/pdf') continue;
+
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const { pages, totalChars } = await extractTextFromPdf(arrayBuffer);
+                    
+                    const newDoc = {
+                        id: crypto.randomUUID(),
+                        name: file.name,
+                        arrayBuffer: arrayBuffer, // Store buffer directly to allow high-fidelity local rendering
+                        extractedText: pages,
+                        totalChars: totalChars
+                    };
+
+                    state.documents.push(newDoc);
+                    if (!state.activeDocId) setActiveDoc(newDoc.id);
+                    
+                    showToast(`Successfully indexed "${file.name}"`, "success");
+                } catch (error) {
+                    console.error("Error parsing PDF:", error);
+                    showToast(`Failed to extract text from "${file.name}".`, "error");
+                }
+            }
+            
+            renderLibrary();
+            updateInputState();
+            setPdfLoading(false);
+            els.fileUpload.value = ''; // reset input
+        });
+
+        function setPdfLoading(isLoading) {
+            state.isPdfLoading = isLoading;
+            els.fileUpload.disabled = isLoading;
+            if (isLoading) {
+                els.uploadIcon.setAttribute('data-lucide', 'loader-2');
+                els.uploadIcon.classList.add('animate-spin');
+                els.uploadText.innerText = 'Extracting structures...';
+            } else {
+                els.uploadIcon.setAttribute('data-lucide', 'upload');
+                els.uploadIcon.classList.remove('animate-spin');
+                els.uploadText.innerText = 'Upload Paper';
+            }
+            lucide.createIcons();
+        }
+
+        async function renderActivePage() {
+            if (!state.pdfDocInstance) return;
+            
+            const pageNum = state.pdfViewer.currentPage;
+            els.pdfCanvasContainer.innerHTML = `
+                <div class="flex items-center justify-center p-12 w-full" id="pdf-rendering-spinner">
+                    <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-indigo-500"></i>
+                </div>
+            `;
+            lucide.createIcons();
+            
+            try {
+                const page = await state.pdfDocInstance.getPage(pageNum);
+                
+                // Set layout scale factor relative to viewer box width
+                const viewport = page.getViewport({ scale: state.pdfViewer.scale });
+                
+                const pageFrame = document.createElement('div');
+                pageFrame.className = "relative p-2 bg-white dark:bg-[#1a1c23] shadow-lg rounded-md border border-gray-200 dark:border-gray-800 transition-all duration-200 my-4 max-w-full";
+                
+                const canvas = document.createElement('canvas');
+                canvas.className = "max-w-full block h-auto rounded";
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                pageFrame.appendChild(canvas);
+                
+                els.pdfCanvasContainer.innerHTML = '';
+                els.pdfCanvasContainer.appendChild(pageFrame);
+                
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: viewport
+                };
+                await page.render(renderContext).promise;
+                
+                els.pdfCurrentPage.innerText = pageNum;
+                els.pdfPrevBtn.disabled = pageNum <= 1;
+                els.pdfNextBtn.disabled = pageNum >= state.pdfDocInstance.numPages;
+            } catch (err) {
+                console.error("Error rendering page:", err);
+                els.pdfCanvasContainer.innerHTML = `
+                    <div class="p-6 text-red-500 font-mono text-center text-xs">
+                        Failed to render page layout: ${err.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function setActiveDoc(id) {
+            state.activeDocId = id;
+            renderLibrary();
+            
+            const activeDoc = state.documents.find(d => d.id === id);
+            if (activeDoc) {
+                els.pdfEmptyState.classList.add('hidden');
+                els.pdfCanvasContainer.classList.remove('hidden');
+                els.pdfViewerToolbar.classList.remove('hidden');
+                
+                els.paperDiagnostics.classList.remove('hidden');
+                els.diagTitle.innerText = activeDoc.name;
+                els.diagPages.innerText = activeDoc.extractedText.length;
+                els.diagChars.innerText = activeDoc.totalChars.toLocaleString();
+
+                try {
+                    const loadingTask = pdfjsLib.getDocument({ data: activeDoc.arrayBuffer });
+                    state.pdfDocInstance = await loadingTask.promise;
+                    state.pdfViewer.currentPage = 1;
+                    state.pdfViewer.totalPages = state.pdfDocInstance.numPages;
+                    els.pdfTotalPages.innerText = state.pdfViewer.totalPages;
+                    els.pdfZoomLevel.innerText = `${Math.round(state.pdfViewer.scale * 100)}%`;
+
+                    await renderActivePage();
+                } catch (err) {
+                    console.error("Error rendering document:", err);
+                    showToast("Failed to initialize physical canvas reader.", "error");
+                }
+            } else {
+                els.pdfEmptyState.classList.remove('hidden');
+                els.pdfCanvasContainer.classList.add('hidden');
+                els.pdfViewerToolbar.classList.add('hidden');
+                els.paperDiagnostics.classList.add('hidden');
+                state.pdfDocInstance = null;
+            }
+        }
+
+        // Toolbar Events
+        els.pdfPrevBtn.addEventListener('click', () => {
+            if (state.pdfViewer.currentPage > 1) {
+                state.pdfViewer.currentPage--;
+                renderActivePage();
+            }
+        });
+
+        els.pdfNextBtn.addEventListener('click', () => {
+            if (state.pdfViewer.currentPage < state.pdfViewer.totalPages) {
+                state.pdfViewer.currentPage++;
+                renderActivePage();
+            }
+        });
+
+        els.pdfZoomIn.addEventListener('click', () => {
+            state.pdfViewer.scale = Math.min(3.0, state.pdfViewer.scale + 0.2);
+            els.pdfZoomLevel.innerText = `${Math.round(state.pdfViewer.scale * 100)}%`;
+            renderActivePage();
+        });
+
+        els.pdfZoomOut.addEventListener('click', () => {
+            state.pdfViewer.scale = Math.max(0.6, state.pdfViewer.scale - 0.2);
+            els.pdfZoomLevel.innerText = `${Math.round(state.pdfViewer.scale * 100)}%`;
+            renderActivePage();
+        });
+
+        // Click-to-Jump Citation Engine
+        window.jumpToPdfPage = function(pageNum) {
+            const page = parseInt(pageNum);
+            if (!isNaN(page) && state.pdfDocInstance) {
+                if (page >= 1 && page <= state.pdfDocInstance.numPages) {
+                    state.pdfViewer.currentPage = page;
+                    renderActivePage();
+                    showToast(`Jumping to Page ${page}`, "info");
+                } else {
+                    showToast(`Page ${page} is out of bounds.`, "error");
+                }
+            } else {
+                showToast("Please load a document first.", "error");
+            }
+        };
+
+        window.removeDocument = function(id, event) {
+            event.stopPropagation();
+            const docToRemove = state.documents.find(doc => doc.id === id);
+            state.documents = state.documents.filter(doc => doc.id !== id);
+            
+            if (docToRemove) {
+                showToast(`Excised "${docToRemove.name}" from library.`, "info");
+            }
+
+            if (state.activeDocId === id) {
+                setActiveDoc(state.documents.length > 0 ? state.documents[0].id : null);
+            } else {
+                renderLibrary();
+            }
+            updateInputState();
+        };
+
+        function renderLibrary() {
+            if (state.documents.length === 0) {
+                els.libraryEmpty.classList.remove('hidden');
+                els.libraryList.classList.add('hidden');
+                els.libraryList.innerHTML = '';
+            } else {
+                els.libraryEmpty.classList.add('hidden');
+                els.libraryList.classList.remove('hidden');
+                
+                els.libraryList.innerHTML = state.documents.map(doc => `
+                    <li>
+                        <button
+                            onclick="setActiveDoc('${doc.id}')"
+                            class="w-full flex items-center justify-between text-left px-3 py-2 text-sm rounded-md transition-all group ${state.activeDocId === doc.id ? 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/50'}"
+                        >
+                            <div class="flex items-center gap-2 truncate">
+                                <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+                                <span class="truncate text-xs">${escapeHtml(doc.name)}</span>
+                            </div>
+                            <i data-lucide="trash-2" onclick="removeDocument('${doc.id}', event)" class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 hover:text-red-500 transition-opacity" title="Remove Document"></i>
+                        </button>
+                    </li>
+                `).join('');
+                lucide.createIcons();
+            }
+        }
+
+        // === Chat Handling ===
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatText(text) {
+            let escapedText = escapeHtml(text);
+            
+            // Format bold text
+            escapedText = escapedText.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-gray-900 dark:text-gray-100">$1</strong>');
+            
+            // Format interactive citation links matching e.g. [Attention, Page 4]
+            escapedText = escapedText.replace(/\[([^\]]*?),\s*(?:Page\s*)?(\d+)\]/g, 
+                `<button onclick="window.jumpToPdfPage($2)" class="text-xs bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-950/80 dark:hover:bg-indigo-900 text-indigo-800 dark:text-indigo-300 px-1.5 py-0.5 rounded font-mono ml-1 align-baseline transition-all cursor-pointer font-semibold border border-indigo-500/20 shadow-sm inline-block" title="Jump to Page $2">$1, Page $2</button>`
+            );
+            
+            return escapedText.replace(/\n/g, '<br>');
+        }
+
+        function renderChat() {
+            els.chatHistory.innerHTML = state.chatHistory.map(msg => `
+                <div class="flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[85%] rounded-lg p-3 text-sm leading-relaxed ${
+                        msg.role === 'user' 
+                            ? 'bg-indigo-600 text-white dark:bg-indigo-600 shadow-sm' 
+                            : 'bg-white/80 dark:bg-gray-900/80 border border-gray-200 dark:border-gray-800/80 text-gray-800 dark:text-gray-300 shadow-sm'
+                    }">
+                        ${msg.role === 'user' ? escapeHtml(msg.text) : formatText(msg.text)}
+                    </div>
+                </div>
+            `).join('');
+            
+            els.chatHistory.scrollTop = els.chatHistory.scrollHeight;
+        }
+
+        els.chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = els.chatInput.value.trim();
+            if (!query) return;
+            els.chatInput.value = '';
+            await processResearchQuery(query);
+        });
+
+        window.triggerAnalysisPreset = async function(type) {
+            if (!state.isApiConnected || state.documents.length === 0 || state.isChatLoading) return;
+            
+            let query = '';
+            switch(type) {
+                case 'summary':
+                    query = "Draft a comprehensive Executive Summary of this research, detailing the core premise, key contributions, and overall validation framework.";
+                    break;
+                case 'methodology':
+                    query = "Deconstruct and critically evaluate the Research Methodology, experimental parameters, algorithms or theoretical processes introduced, and dataset characteristics.";
+                    break;
+                case 'findings':
+                    query = "Synthesize and list all major Quantitative Metrics, outcomes, performance graphs/tables descriptions, and decisive empirical findings validated by this research.";
+                    break;
+                case 'limitations':
+                    query = "Examine the document critically to outline identified Assumptions, Limitations, architectural or mathematical gaps, and potential vectors for future academic research.";
+                    break;
+            }
+
+            await processResearchQuery(query);
+        };
+
+        // Removed redundant event listener duplication that was present here.
+
+        // === API Integration Helper ===
+        async function processResearchQuery(query) {
+            if (!state.isApiConnected || state.documents.length === 0) {
+                showToast("Please verify your API key and upload documents.", "error");
+                return;
+            }
+
+            state.isChatLoading = true;
+            els.chatLoading.classList.remove('hidden');
+            
+            // Add user message to UI
+            state.chatHistory.push({ role: 'user', text: query });
+            renderChat();
+
+            try {
+                // Build context from documents
+                const contextString = state.documents.map(doc => {
+                    let docStr = `Document Name: "${doc.name}"\n`;
+                    doc.extractedText.forEach(p => {
+                        docStr += `[Page ${p.page}]: ${p.text}\n`;
+                    });
+                    return docStr;
+                }).join('\n\n');
+
+                const systemInstruction = `You are a rigorous academic research assistant. 
+Answer the user's query based ONLY on the provided context.
+You MUST provide inline citations: [Document Name, Page X].
+If information is missing, state that you cannot find it. Do not make up answers.`;
+
+                // Updated to use gemini-2.0-flash
+                const response = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${state.apiKey}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            systemInstruction: { parts: [{ text: systemInstruction }] },
+                            contents: [
+                                { role: 'user', parts: [{ text: `CONTEXT:\n${contextString}\n\nUSER QUERY:\n${query}` }] }
+                            ]
+                        })
+                    }
+                );
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    console.error("API Error Details:", errorData);
+                    throw new Error(errorData.error?.message || `API Error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
+                
+                state.chatHistory.push({ role: 'model', text: reply });
+            } catch (error) {
+                console.error(error);
+                state.chatHistory.push({ role: 'model', text: `Error: ${error.message}` });
+            } finally {
+                state.isChatLoading = false;
+                els.chatLoading.classList.add('hidden');
+                renderChat();
+            }
+        }
+
+        function toggleChat() {
+            state.isChatCollapsed = !state.isChatCollapsed;
+            if (state.isChatCollapsed) {
+                els.chatPanel.style.width = '0px';
+                els.chatPanel.style.opacity = '0';
+                els.chatPanel.style.pointerEvents = 'none';
+                els.toggleChatBtn.classList.add('bg-gray-200/50', 'dark:bg-gray-800/50');
+            } else {
+                els.chatPanel.style.width = '24rem'; // w-96
+                els.chatPanel.style.opacity = '1';
+                els.chatPanel.style.pointerEvents = 'auto';
+                els.toggleChatBtn.classList.remove('bg-gray-200/50', 'dark:bg-gray-800/50');
+            }
+            setTimeout(() => {
+                if (state.pdfDocInstance) renderActivePage();
+            }, 300);
+        }
+
+        els.toggleLibraryBtn.addEventListener('click', toggleLibrary);
+        els.toggleChatBtn.addEventListener('click', toggleChat);
+        
+        // ... rest of existing code ...
+    </script>
+</body>
+</html>
